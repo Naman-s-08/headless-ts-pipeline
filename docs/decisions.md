@@ -1,8 +1,9 @@
 # Decisions log — headless-ts-pipeline
 
 Owner: Person B (ML & Evaluation Lead)
-Status for all items below: **Proposed** — awaiting agreement with A and C.
-Date: 24 Nov 2026 (catching up Week 1)
+Status: **D4 and D6 decided by B** (pending A/C acknowledgement); D1–D3 and D5
+are **Proposed** — awaiting agreement with A and C.
+Date: 24 Nov 2026 (catching up Week 1); updated 7 Dec 2026 (Week 4).
 
 These proposals answer the open issues in the Person B playbook. Once agreed,
 change the status to **Accepted** and record the date. Any later change to
