@@ -12,8 +12,9 @@ import logging
 log = logging.getLogger(__name__)
 
 MODEL_ID = "unitary/toxic-bert"
-# Pin the revision (commit hash) from the model card for reproducibility:
-# REVISION = "<commit hash>"
+# Pinned HF commit for MODEL_ID (last modified 2024-03-13). Keeps scoring
+# reproducible even if the upstream model card is updated later.
+REVISION = "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94"
 MAX_LENGTH = 512
 BATCH_SIZE = 16
 
@@ -30,10 +31,12 @@ class ToxicityModel:
         model_id: str = MODEL_ID,
         max_length: int = MAX_LENGTH,
         batch_size: int = BATCH_SIZE,
+        revision: str | None = REVISION,
     ) -> None:
         self.model_id = model_id
         self.max_length = max_length
         self.batch_size = batch_size
+        self.revision = revision
         self._pipe = None
 
     def load(self) -> None:
@@ -52,7 +55,7 @@ class ToxicityModel:
             self._pipe = pipeline(
                 "text-classification",
                 model=self.model_id,
-                # revision=REVISION,  # uncomment once the hash is pinned
+                revision=self.revision,
                 top_k=None,
                 device=device,
             )
@@ -73,18 +76,24 @@ class ToxicityModel:
             )
 
     @staticmethod
-    def _toxic_score(scores: list[dict]) -> float:
+    def _toxic_from_mapping(scores: dict[str, float]) -> float:
         """Read the toxic probability by label name, never by list position."""
-        by_name = {item["label"]: item["score"] for item in scores}
         try:
-            return by_name["toxic"]
+            return scores["toxic"]
         except KeyError as exc:
             raise ValueError(
                 f"missing 'toxic' label in model output: {scores}"
             ) from exc
 
-    def predict_batch(self, texts: list[str]) -> list[tuple[str, float]]:
-        """Return (label, toxic score) for each text, preserving input order."""
+    @staticmethod
+    def _toxic_score(scores: list[dict]) -> float:
+        """Backward-compatible wrapper for raw pipeline output."""
+        return ToxicityModel._toxic_from_mapping(
+            {item["label"]: item["score"] for item in scores}
+        )
+
+    def predict_scores_batch(self, texts: list[str]) -> list[dict[str, float]]:
+        """Return all six independent label probabilities per text (D4 input)."""
         if not texts:
             return []
 
@@ -102,9 +111,19 @@ class ToxicityModel:
         if outputs and isinstance(outputs[0], dict):
             outputs = [outputs]
 
+        return [
+            {item["label"]: float(item["score"]) for item in scores}
+            for scores in outputs
+        ]
+
+    def predict_batch(self, texts: list[str]) -> list[tuple[str, float]]:
+        """Return (label, toxic score) for each text, preserving input order."""
+        if not texts:
+            return []
+
         results: list[tuple[str, float]] = []
-        for scores in outputs:
-            score = self._toxic_score(scores)
+        for scores in self.predict_scores_batch(texts):
+            score = self._toxic_from_mapping(scores)
             results.append(("toxic" if score >= 0.5 else "non_toxic", score))
         return results
 
