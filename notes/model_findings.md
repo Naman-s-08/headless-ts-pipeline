@@ -135,6 +135,24 @@ Artifacts: `results/metrics.json`, `results/confusion_matrix.png`, `results/pr_c
 
 > This is the "before" number. Week 4 tunes thresholds on val and touches test exactly once.
 
+## D4 — `toxic` vs max-of-6 (7 Dec 2026)
+
+Same 3,000 val rows, all six label scores cached in `results/val_scores.csv`.
+
+| Rule | PR-AUC | ROC-AUC | Precision | Recall | F1 | Predicted toxic |
+|---|---:|---:|---:|---:|---:|---:|
+| `toxic` | 0.810760 | 0.973028 | 0.5150 | 0.9352 | 0.6642 | 532 |
+| `max6` | 0.811106 | 0.973105 | 0.5102 | 0.9352 | 0.6602 | 537 |
+
+- `max6` is ahead on PR-AUC by **+0.00035** (0.04% relative) and ties on recall.
+- 2,000 bootstrap resamples of the PR-AUC difference: 95% CI
+  **[-0.00021, +0.00103]**, which includes zero. The gain is noise.
+- Precision and F1 are slightly **worse** for `max6` (more rows pushed over 0.40).
+
+**Decision: keep `toxic`.** `max6` adds no measurable ranking value, does not
+improve recall, and is harder to explain; the simpler rule stays in production.
+**D4 resolved**; no change to `predict()`.
+
 ## Offline reload check
 
 With `HF_HUB_OFFLINE=1` set in Colab, a fresh `pipeline(...)` loaded from the local
@@ -145,5 +163,6 @@ headless/offline deployment path.
 ## Next steps
 
 - Confirm with A/C that pinning `REVISION` in `app/model.py` is acceptable.
-- **Week 4:** settle D4 (`toxic` score vs max-of-6) using val PR-AUC/recall,
-  then tune thresholds on val and touch `test.csv` exactly once.
+- Confirm the D4 decision (keep `toxic`) with A/C.
+- **Week 4:** tune `ALLOW`/`REVIEW` thresholds on val, then touch `test.csv`
+  exactly once for the final "after" numbers.

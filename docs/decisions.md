@@ -70,7 +70,23 @@ as insult/obscene/threat/identity_hate may get a low `toxic` score.
 Pick the winner by **PR-AUC and recall**, then record it here. `predict()` still
 returns one float, so whichever rule wins becomes that float.
 
-**Owner.** B, Week 4.
+**Result (7 Dec 2026, 3,000-row val, allow 0.40).**
+
+| Rule | PR-AUC | ROC-AUC | Precision | Recall | F1 | Predicted toxic |
+|---|---:|---:|---:|---:|---:|---:|
+| `toxic` | 0.810760 | 0.973028 | 0.5150 | 0.9352 | 0.6642 | 532 |
+| `max6` | 0.811106 | 0.973105 | 0.5102 | 0.9352 | 0.6602 | 537 |
+
+`max6` wins PR-AUC by **+0.00035** and ties on recall, but the gain is not real:
+2,000 bootstrap resamples give a 95% CI for the PR-AUC difference of
+**[-0.00021, +0.00103]**, which includes zero. Precision and F1 are slightly
+*worse* for `max6`.
+
+**Decision.** Keep **`toxic`** as the production scoring rule. `max6` was tested
+and rejected: no measurable ranking gain, identical recall, and slightly lower
+precision/F1; the simpler rule is easier to explain to moderators.
+
+**Owner.** B, Week 4. Status: decided by B, pending A/C acknowledgement.
 
 ---
 
@@ -92,5 +108,5 @@ and `0 <= score <= 1` (already implemented in `app/policy.py`).
 | D1 | Use official test_labels pool | Proposed | — | — |
 | D2 | 3k/3k split + score caching + CIs | Proposed | — | — |
 | D3 | label informational, action from policy | Proposed | — | — |
-| D4 | toxic vs max-of-6 experiment | Proposed | — | — |
+| D4 | Keep `toxic` (max6 tested, no gain) | Decided by B | B | 2026-12-07 |
 | D5 | Threshold validation in policy + Settings | Proposed | — | — |
