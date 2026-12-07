@@ -1,8 +1,9 @@
 # Decisions log — headless-ts-pipeline
 
 Owner: Person B (ML & Evaluation Lead)
-Status for all items below: **Proposed** — awaiting agreement with A and C.
-Date: 24 Nov 2026 (catching up Week 1)
+Status: **D4 and D6 decided by B** (pending A/C acknowledgement); D1–D3 and D5
+are **Proposed** — awaiting agreement with A and C.
+Date: 24 Nov 2026 (catching up Week 1); updated 7 Dec 2026 (Week 4).
 
 These proposals answer the open issues in the Person B playbook. Once agreed,
 change the status to **Accepted** and record the date. Any later change to
@@ -70,7 +71,23 @@ as insult/obscene/threat/identity_hate may get a low `toxic` score.
 Pick the winner by **PR-AUC and recall**, then record it here. `predict()` still
 returns one float, so whichever rule wins becomes that float.
 
-**Owner.** B, Week 4.
+**Result (7 Dec 2026, 3,000-row val, allow 0.40).**
+
+| Rule | PR-AUC | ROC-AUC | Precision | Recall | F1 | Predicted toxic |
+|---|---:|---:|---:|---:|---:|---:|
+| `toxic` | 0.810760 | 0.973028 | 0.5150 | 0.9352 | 0.6642 | 532 |
+| `max6` | 0.811106 | 0.973105 | 0.5102 | 0.9352 | 0.6602 | 537 |
+
+`max6` wins PR-AUC by **+0.00035** and ties on recall, but the gain is not real:
+2,000 bootstrap resamples give a 95% CI for the PR-AUC difference of
+**[-0.00021, +0.00103]**, which includes zero. Precision and F1 are slightly
+*worse* for `max6`.
+
+**Decision.** Keep **`toxic`** as the production scoring rule. `max6` was tested
+and rejected: no measurable ranking gain, identical recall, and slightly lower
+precision/F1; the simpler rule is easier to explain to moderators.
+
+**Owner.** B, Week 4. Status: decided by B, pending A/C acknowledgement.
 
 ---
 
@@ -85,6 +102,48 @@ and `0 <= score <= 1` (already implemented in `app/policy.py`).
 
 ---
 
+## D6 — Operating thresholds: ALLOW / REVIEW (playbook Week 4)
+
+**Problem.** The Week 3 baseline used `allow=0.40`, `review=0.80`. That let
+**19 of 293** toxic val rows (6.48%) through as ALLOW and blocked aggressively
+at 0.80. Week 4 must pick an operating point that limits silent misses and keeps
+the human-review queue manageable.
+
+**Method.** Sweep both thresholds on the **val split only** (3,000 rows, 293
+toxic, seed 42, `toxic` scoring rule). Constraints:
+
+- auto-allow miss rate (toxic rows with `score < allow`) **≤ 5%**;
+- REVIEW workload (`allow <= score <= review`) **≤ 10%** of traffic;
+- among feasible points, prefer higher BLOCK precision, then higher F1.
+
+`test.csv` stays untouched until these thresholds are committed; it is then
+scored exactly once for the final numbers.
+
+**Result (7 Dec 2026, val).**
+
+| allow / review | ALLOW | REVIEW | BLOCK | auto-allow miss | REVIEW workload | BLOCK precision | Binary P / R / F1 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 0.40 / 0.80 (baseline) | 2,468 | 194 | 338 | 19/293 = 6.48% | 6.47% | 0.695 | 0.515 / 0.935 / 0.664 |
+| 0.25 / 0.80 | 2,407 | 255 | 338 | 13/293 = 4.44% | 8.50% | 0.695 | 0.472 / 0.956 / 0.632 |
+| **0.25 / 0.85 (chosen)** | **2,407** | **296** | **297** | **13/293 = 4.44%** | **9.87%** | **0.724** | **0.472 / 0.956 / 0.632** |
+| 0.25 / 0.90 | 2,407 | 335 | 258 | 13/293 = 4.44% | 11.17% ✗ | 0.767 | 0.472 / 0.956 / 0.632 |
+| 0.20 / 0.85 | 2,381 | 322 | 297 | 10/293 = 3.41% | 10.73% ✗ | 0.724 | 0.457 / 0.966 / 0.621 |
+
+**Decision.** Use **`ALLOW = 0.25`, `REVIEW = 0.85`** as the production defaults
+(`app/config.py`, `.env.example`, `scripts/evaluate.py`).
+
+- Misses drop from 19 to **13** toxic rows (6.48% → **4.44%**), meeting the 5% cap.
+- REVIEW workload rises from 6.47% to **9.87%**, still under the 10% cap.
+- BLOCK precision improves from 0.695 to **0.724** (raising `review` 0.80 → 0.85).
+- Binary F1 falls (0.664 → 0.632) because `allow` is the binary threshold, so
+  lowering it trades precision for recall. That is the intended safety trade:
+  we optimize for not silently allowing toxic content, not for headline F1.
+- `0.20/0.85` and `0.25/0.90` were rejected for exceeding the 10% review cap.
+
+**Owner.** B, Week 4. Status: decided by B, pending A/C acknowledgement.
+
+---
+
 ## Decision status
 
 | ID | Proposal | Status | Agreed by | Date |
@@ -92,5 +151,6 @@ and `0 <= score <= 1` (already implemented in `app/policy.py`).
 | D1 | Use official test_labels pool | Proposed | — | — |
 | D2 | 3k/3k split + score caching + CIs | Proposed | — | — |
 | D3 | label informational, action from policy | Proposed | — | — |
-| D4 | toxic vs max-of-6 experiment | Proposed | — | — |
+| D4 | Keep `toxic` (max6 tested, no gain) | Decided by B | B | 2026-12-07 |
 | D5 | Threshold validation in policy + Settings | Proposed | — | — |
+| D6 | Operating thresholds `allow=0.25`, `review=0.85` | Decided by B | B | 2026-12-07 |

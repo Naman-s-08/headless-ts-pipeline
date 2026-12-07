@@ -46,8 +46,9 @@ from app.policy import decide  # noqa: E402
 
 MODEL_ID = "unitary/toxic-bert"
 LABELS = ("toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate")
-DEFAULT_ALLOW = 0.40
-DEFAULT_REVIEW = 0.80
+# Week 4 operating point (decision D6), tuned on the val split.
+DEFAULT_ALLOW = 0.25
+DEFAULT_REVIEW = 0.85
 SEED = 42
 
 
