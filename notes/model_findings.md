@@ -160,9 +160,61 @@ HF cache in **0.35 s** and scored a sample sentence successfully (`OK`). So afte
 the first download, the model works with no network access — important for the
 headless/offline deployment path.
 
+## Week 4 — threshold tuning on val (7 Dec 2026)
+
+Val only: 3,000 rows, 293 toxic (9.77%), `toxic` scoring rule, seed 42. The
+sweep is reproducible with `scripts/tune_thresholds.py`. Selection rules:
+
+- auto-allow miss (toxic rows with `score < allow`) **≤ 5%**;
+- REVIEW workload (`allow <= score <= review`) **≤ 10%**;
+- among feasible points, prefer higher BLOCK precision, then F1.
+
+| allow / review | ALLOW | REVIEW | BLOCK | auto-allow miss | REVIEW workload | BLOCK precision | Binary P / R / F1 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 0.40 / 0.80 (baseline) | 2,468 | 194 | 338 | 19/293 = 6.48% | 6.47% | 0.695 | 0.515 / 0.935 / 0.664 |
+| 0.25 / 0.80 | 2,407 | 255 | 338 | 13/293 = 4.44% | 8.50% | 0.695 | 0.472 / 0.956 / 0.632 |
+| **0.25 / 0.85 (chosen)** | **2,407** | **296** | **297** | **13/293 = 4.44%** | **9.87%** | **0.724** | **0.472 / 0.956 / 0.632** |
+| 0.25 / 0.90 | 2,407 | 335 | 258 | 13/293 = 4.44% | 11.17% ✗ | 0.767 | 0.472 / 0.956 / 0.632 |
+| 0.20 / 0.85 | 2,381 | 322 | 297 | 10/293 = 3.41% | 10.73% ✗ | 0.724 | 0.457 / 0.966 / 0.621 |
+
+**Decision (D6):** `ALLOW = 0.25`, `REVIEW = 0.85`. Misses fall 6.48% → 4.44%
+(19 → 13 toxic rows), review workload rises 6.47% → 9.87% but stays under the
+10% cap, and BLOCK precision improves 0.695 → 0.724. Binary F1 drops because
+`allow` is the binary threshold; the lower value deliberately trades precision
+for recall so fewer toxic comments are auto-allowed. The 0.20/0.85 and
+0.25/0.90 points were rejected for exceeding the 10% review cap.
+
+These are now the defaults in `app/config.py`, `.env.example`, and
+`scripts/evaluate.py`.
+
+## Final test evaluation (one-time) — pending
+
+Once D6 thresholds are committed, `test.csv` is scored **once** (hash
+`6AA1FCAE8C92EDE0E5587FD337DB5FE43D5A67528EED689D89B2D18BEA054683`,
+3,000 rows, seed 42). Run in Colab from the merged `develop`:
+
+```
+!PYTHONPATH=. python scripts/evaluate.py score --input data/processed/test.csv --scores results/test_scores.csv
+!PYTHONPATH=. python scripts/evaluate.py evaluate --scores results/test_scores.csv --allow 0.25 --review 0.85
+```
+
+| Metric | Test value |
+|---|---|
+| Precision (toxic) | _pending_ |
+| Recall (toxic) | _pending_ |
+| F1 (toxic) | _pending_ |
+| PR-AUC | _pending_ |
+| ROC-AUC | _pending_ |
+| ALLOW / REVIEW / BLOCK | _pending_ |
+| REVIEW fraction | _pending_ |
+| Confusion matrix (TN, FP, FN, TP) | _pending_ |
+
+> Do not re-run `test.csv` after this point; the single evaluation is the
+> headline "after" result.
+
 ## Next steps
 
 - Confirm with A/C that pinning `REVISION` in `app/model.py` is acceptable.
 - Confirm the D4 decision (keep `toxic`) with A/C.
-- **Week 4:** tune `ALLOW`/`REVIEW` thresholds on val, then touch `test.csv`
-  exactly once for the final "after" numbers.
+- Confirm the D6 thresholds (`0.25 / 0.85`) with A/C.
+- Run the one-time test evaluation above in Colab and fill the pending table.
