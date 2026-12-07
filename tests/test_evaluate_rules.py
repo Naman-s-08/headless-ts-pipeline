@@ -2,13 +2,14 @@
 
 import pytest
 
-# scipy DLLs are blocked on the local machine; this test runs in Colab/CI.
-try:
-    import pandas as pd  # noqa: E402
+# sklearn/scipy import can hang on this local Windows machine (DLL policy).
+# Run in Colab/CI with: pytest -m slow  (or collect directly in a clean env).
+pytestmark = pytest.mark.slow
 
-    from scripts.evaluate import compare_scoring_rules  # noqa: E402
-except ImportError as exc:  # pragma: no cover - environment-dependent
-    pytest.skip(f"sklearn/scipy unavailable: {exc}", allow_module_level=True)
+pd = pytest.importorskip("pandas")
+pytest.importorskip("sklearn")
+
+from scripts.evaluate import compare_scoring_rules  # noqa: E402
 
 
 def test_compare_prefers_the_rule_with_better_pr_auc(tmp_path) -> None:
