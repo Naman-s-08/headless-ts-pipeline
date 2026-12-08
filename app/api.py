@@ -4,6 +4,8 @@ API routes for the headless trust & safety pipeline.
 Defines:
 - GET /health — check if the service and model are running
 - POST /moderate — moderate a single text comment
+- GET /review-queue — list REVIEW items waiting for a human
+- POST /reviews/{id}/decision — record a human ALLOW/BLOCK decision
 """
 
 import time
@@ -15,16 +17,22 @@ from starlette.concurrency import run_in_threadpool
 from app.config import get_settings
 from app.db import AuditRepository
 from app.exceptions import (
-    AppError,
+    AuditWriteError,
     InvalidTextError,
+    ModelUnavailableError,
+    ReviewNotFoundError,
+    ReviewNotPendingError,
     TextTooLongError,
-    app_error_handler,
 )
-from app.logging_config import request_id_var, setup_logging
-from app.model import ModelLoadError, ToxicityModel
+from app.model import ToxicityModel
 from app.policy import decide
 from app.preprocess import clean_text
-from app.schemas import AuditLog, ModerationRequest, ModerationResponse
+from app.schemas import (
+    AuditLog,
+    ModerationRequest,
+    ModerationResponse,
+    ReviewDecisionRequest,
+)
 
 router = APIRouter()
 
@@ -43,6 +51,27 @@ async def health(request: Request):
         "status": "ok",
         "model_loaded": model is not None and model._pipe is not None,
     }
+
+
+@router.get("/review-queue", response_model=list[AuditLog])
+async def review_queue():
+    """List REVIEW decisions that are still waiting for a human."""
+    if repo is None:
+        raise AuditWriteError("audit repository is not available")
+    return await repo.list_pending_reviews()
+
+
+@router.post("/reviews/{review_id}/decision", response_model=AuditLog)
+async def resolve_review(review_id: str, body: ReviewDecisionRequest):
+    """Record a human ALLOW or BLOCK decision for a REVIEW item."""
+    if repo is None:
+        raise AuditWriteError("audit repository is not available")
+    try:
+        return await repo.resolve_review(review_id, body.decision, body.reviewer)
+    except KeyError as exc:
+        raise ReviewNotFoundError(str(exc)) from exc
+    except ValueError as exc:
+        raise ReviewNotPendingError(str(exc)) from exc
 
 
 @router.post("/moderate", response_model=ModerationResponse)

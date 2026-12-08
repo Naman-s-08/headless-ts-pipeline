@@ -43,6 +43,18 @@ class ModelUnavailableError(AppError):
     code = "model_unavailable"
 
 
+class ReviewNotFoundError(AppError):
+    """Raised when a review ID does not exist."""
+    status_code = 404
+    code = "review_not_found"
+
+
+class ReviewNotPendingError(AppError):
+    """Raised when an audit record is not a pending REVIEW item."""
+    status_code = 409
+    code = "review_not_pending"
+
+
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     """Convert AppError into a JSON response with the right status code."""
     return JSONResponse(

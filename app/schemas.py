@@ -9,7 +9,7 @@ Defines the shape of data that flows through:
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -36,6 +36,7 @@ class ModerationResponse(BaseModel):
 
 class AuditLog(BaseModel):
     """Record saved to the database for every moderation decision."""
+    id: str = ""
     text: str
     cleaned_text: str
     label: str
@@ -45,3 +46,13 @@ class AuditLog(BaseModel):
     model_id: str
     processing_time_ms: float
     client_ip: Optional[str] = None
+    # Human review outcome. Set only after a REVIEW item is resolved.
+    final_action: Optional[Action] = None
+    resolved_at: Optional[datetime] = None
+    reviewer: Optional[str] = None
+
+
+class ReviewDecisionRequest(BaseModel):
+    """A moderator's final decision for a pending REVIEW item."""
+    decision: Literal["ALLOW", "BLOCK"]
+    reviewer: Optional[str] = None
