@@ -45,7 +45,8 @@ class AuditRepository:
 
         except Exception as exc:
             self._connected = False
-            log.warning("MongoDB unavailable (%s). Audit logging will be in-memory only.", exc)
+            log.error("MongoDB connection FAILED: %s", exc)
+            log.error("Check that MongoDB is running and MONGO_URI is correct: %s", self.settings.mongo_uri)
 
     async def ensure_indexes(self) -> None:
         """Create indexes on timestamp_utc and action for fast queries."""
