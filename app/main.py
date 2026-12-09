@@ -9,7 +9,6 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
-from starlette.concurrency import run_in_threadpool
 
 import app.api as api_module
 from app.config import get_settings
@@ -23,10 +22,12 @@ from app.model import ToxicityModel
 async def lifespan(app: FastAPI):
     """Load model and connect database on startup, clean up on shutdown."""
     setup_logging(get_settings().log_level)
+    print("LIFESPAN: starting model load")
 
-    # Load the toxicity model once (CPU-bound, run in threadpool)
+    # Load the toxicity model once
     m = ToxicityModel()
-    await run_in_threadpool(m.load)
+    m.load()
+    print(f"LIFESPAN: model loaded, m is None: {m is None}")
 
     # Connect to the database
     r = AuditRepository()
