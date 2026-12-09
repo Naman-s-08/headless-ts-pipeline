@@ -38,7 +38,10 @@ async def lifespan(app: FastAPI):
     api_module.model = m
     api_module.repo = r
 
-    logging.getLogger(__name__).info("startup complete")
+    if r._connected:
+        logging.getLogger(__name__).info("startup complete - MongoDB connected")
+    else:
+        logging.getLogger(__name__).warning("startup complete - MongoDB NOT connected (offline mode)")
     yield
 
     # Shutdown
