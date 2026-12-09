@@ -3,8 +3,15 @@ services:
     build: .
     ports:
       - "8000:8000"
-    env_file:
-      - .env
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017
+      - MONGO_DB_NAME=trust_safety
+      - MONGO_COLLECTION=audit_logs
+      - MODEL_ID=unitary/toxic-bert
+      - TOXICITY_ALLOW_THRESHOLD=0.25
+      - TOXICITY_REVIEW_THRESHOLD=0.85
+      - MAX_TEXT_CHARS=5000
+      - LOG_LEVEL=INFO
     volumes:
       - ./data:/app/data
       - ./results:/app/results
