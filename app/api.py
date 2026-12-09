@@ -16,7 +16,9 @@ from app.config import get_settings
 from app.db import AuditRepository
 from app.exceptions import (
     AppError,
+    AuditWriteError,
     InvalidTextError,
+    ModelUnavailableError,
     TextTooLongError,
     app_error_handler,
 )
